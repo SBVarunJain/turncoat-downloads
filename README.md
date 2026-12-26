@@ -1,11 +1,11 @@
 # Turncoat
 
-This page always has the newest version. Right now that is **1.2.13**, a test version.
+This page always has the newest version. Right now that is **1.2.16**, a test version.
 
-- **[Download for Mac](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.2.13/Turncoat-newlook-test-mac-1.2.13.zip)**
-- **[Download for Steam Deck](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.2.13/Turncoat-newlook-test-steamdeck-1.2.13.tar.gz)**
-- **[Download for Windows](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.2.13/Turncoat-newlook-test-windows-1.2.13.zip)**
-- **[Read the full guide](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.2.13/Turncoat-1.2.13-guide-Mac-and-Steam-Deck.txt)**
+- **[Download for Mac](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.2.16/Turncoat-newlook-test-mac-1.2.16.zip)**
+- **[Download for Steam Deck](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.2.16/Turncoat-newlook-test-steamdeck-1.2.16.tar.gz)**
+- **[Download for Windows](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.2.16/Turncoat-newlook-test-windows-1.2.16.zip)**
+- **[Read the full guide](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.2.16/Turncoat-1.2.16-guide-Mac-and-Steam-Deck.txt)**
 
 Everyone in a game needs the same version. If you can't join a friend, both of you download it again from here.
 
