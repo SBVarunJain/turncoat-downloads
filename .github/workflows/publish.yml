@@ -36,6 +36,7 @@ jobs:
       TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
       TURNCOAT_COMMIT: main
     outputs:
+      done: ${{ steps.may.outputs.done }}
       commit: ${{ steps.plan.outputs.commit }}
       suites: ${{ steps.plan.outputs.suites }}
     steps:
@@ -56,11 +57,13 @@ jobs:
           git clone --quiet --single-branch --filter=blob:limit=32k --branch main git@github.com:SBVarunJain/turncoat.git game || { echo "Couldn't get the project." >&3; exit 1; }
           git -C game checkout --quiet "$TURNCOAT_COMMIT" || { echo "Couldn't get the project." >&3; exit 1; }
       - name: May this version go out?
+        id: may
         env:
           GH_TOKEN: ${{ github.token }}
         run: exec python3 game/tools/github_publish.py may
       - name: What has to be tried?
         id: plan
+        if: ${{ steps.may.outputs.done != 'true' }}
         run: exec python3 game/tools/github_publish.py plan
       - &report
         name: Keep the reason where only we can read it
@@ -70,7 +73,7 @@ jobs:
         run: test -f game/tools/github_publish.py || exit 1; exec python3 game/tools/github_publish.py report
   suite:
     needs: plan
-    if: needs.plan.outputs.suites != '[]'
+    if: needs.plan.outputs.done != 'true' && needs.plan.outputs.suites != '[]'
     strategy:
       fail-fast: false
       matrix:
@@ -97,6 +100,7 @@ jobs:
       - *report
   publish:
     needs: plan
+    if: needs.plan.outputs.done != 'true'
     runs-on: macos-26
     timeout-minutes: 120
     env:
