@@ -10,6 +10,11 @@ on:
         description: The version, as it says in the project (such as 1.4.2)
         required: true
         type: string
+      commit:
+        description: Leave this empty. The project's own command fills it in
+        required: false
+        default: ""
+        type: string
       check_only:
         description: Only check. Do everything except publishing
         required: false
@@ -37,7 +42,7 @@ jobs:
       actions: write
     env:
       TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
-      TURNCOAT_COMMIT: main
+      TURNCOAT_COMMIT: ${{ inputs.commit || 'main' }}
     outputs:
       done: ${{ steps.may.outputs.done }}
       commit: ${{ steps.plan.outputs.commit }}
@@ -58,6 +63,7 @@ jobs:
           ls -d "$RUNNER_TOOL_CACHE"/Python/3.14.*/*/bin /opt/homebrew/opt/openssl@3/bin >> "$GITHUB_PATH" || true  # the second only on a Mac
           # With all commits, but of older files only the small ones: what changed since the version that is out decides what is tested
           git clone --quiet --single-branch --filter=blob:limit=32k --branch main git@github.com:SBVarunJain/turncoat.git game || { echo "Couldn't get the project." >&3; exit 1; }
+          git -C game merge-base --is-ancestor "$TURNCOAT_COMMIT^{commit}" origin/main || { echo "That commit isn't on the project's main." >&3; exit 1; }
           git -C game checkout --quiet "$TURNCOAT_COMMIT" || { echo "Couldn't get the project." >&3; exit 1; }
       - name: May this version go out?
         id: may
