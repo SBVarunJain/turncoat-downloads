@@ -30,7 +30,7 @@ defaults:
 jobs:
   plan:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
@@ -52,7 +52,7 @@ jobs:
           printf '%s\n' "$READ_KEY" > "$RUNNER_TEMP/k"
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$RUNNER_TEMP/hosts"
           export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/k -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/hosts"
-          ls -d "$RUNNER_TOOL_CACHE"/Python/3.14.*/arm64/bin /opt/homebrew/opt/openssl@3/bin >> "$GITHUB_PATH"
+          ls -d "$RUNNER_TOOL_CACHE"/Python/3.14.*/*/bin /opt/homebrew/opt/openssl@3/bin >> "$GITHUB_PATH" || true  # the second only on a Mac
           # With all commits, but of older files only the small ones: what changed since the version that is out decides what is tested
           git clone --quiet --single-branch --filter=blob:limit=32k --branch main git@github.com:SBVarunJain/turncoat.git game || { echo "Couldn't get the project." >&3; exit 1; }
           git -C game checkout --quiet "$TURNCOAT_COMMIT" || { echo "Couldn't get the project." >&3; exit 1; }
@@ -79,7 +79,7 @@ jobs:
       matrix:
         suite: ${{ fromJSON(needs.plan.outputs.suites) }}
     name: suite ${{ matrix.suite }}
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
@@ -101,7 +101,7 @@ jobs:
   publish:
     needs: plan
     if: needs.plan.outputs.done != 'true'
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 120
     env:
       TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
