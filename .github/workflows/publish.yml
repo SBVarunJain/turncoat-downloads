@@ -61,6 +61,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: exec python3 game/tools/github_publish.py may
+      - name: Does the signing key fit?
+        if: ${{ steps.may.outputs.done != 'true' }}
+        env:
+          UPDATE_KEY: ${{ secrets.TURNCOAT_UPDATE_KEY }}
+        run: exec python3 game/tools/github_publish.py key
       - name: What has to be tried?
         id: plan
         if: ${{ steps.may.outputs.done != 'true' }}
@@ -131,8 +136,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: exec python3 game/tools/github_publish.py out
-      - name: Keep what was imported, for the next time
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: exec python3 game/tools/github_publish.py keep
       - *report
