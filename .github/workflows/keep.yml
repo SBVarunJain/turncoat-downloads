@@ -18,7 +18,7 @@ defaults:
 jobs:
   keep:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 40
     env:
       TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
