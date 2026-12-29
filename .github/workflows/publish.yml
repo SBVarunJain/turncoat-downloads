@@ -17,23 +17,30 @@ on:
         type: boolean
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: publish
   cancel-in-progress: false
+env:
+  TURNCOAT_VERSION: ${{ inputs.version }}
+  TURNCOAT_CHECK_ONLY: ${{ inputs.check_only }}
 defaults:
   run:
     shell: bash --noprofile --norc -eo pipefail {0}
 jobs:
-  publish:
+  plan:
     if: github.ref == 'refs/heads/main'
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 10
     env:
-      TURNCOAT_VERSION: ${{ inputs.version }}
-      TURNCOAT_CHECK_ONLY: ${{ inputs.check_only }}
       TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
+      TURNCOAT_COMMIT: main
+    outputs:
+      commit: ${{ steps.plan.outputs.commit }}
+      suites: ${{ steps.plan.outputs.suites }}
     steps:
-      - name: Get the project
+      - &get
+        name: Get the project
         env:
           READ_KEY: ${{ secrets.TURNCOAT_READ_KEY }}
         run: |
@@ -47,20 +54,71 @@ jobs:
           ls -d "$RUNNER_TOOL_CACHE"/Python/3.14.*/arm64/bin /opt/homebrew/opt/openssl@3/bin >> "$GITHUB_PATH"
           # With all commits, but of older files only the small ones: what changed since the version that is out decides what is tested
           git clone --quiet --single-branch --filter=blob:limit=32k --branch main git@github.com:SBVarunJain/turncoat.git game || { echo "Couldn't get the project." >&3; exit 1; }
+          git -C game checkout --quiet "$TURNCOAT_COMMIT" || { echo "Couldn't get the project." >&3; exit 1; }
       - name: May this version go out?
         env:
           GH_TOKEN: ${{ github.token }}
         run: exec python3 game/tools/github_publish.py may
-      - name: Get the engine
+      - name: What has to be tried?
+        id: plan
+        run: exec python3 game/tools/github_publish.py plan
+      - &report
+        name: Keep the reason where only we can read it
+        if: ${{ failure() || cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test -f game/tools/github_publish.py || exit 1; exec python3 game/tools/github_publish.py report
+  suite:
+    needs: plan
+    if: needs.plan.outputs.suites != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.plan.outputs.suites) }}
+    name: suite ${{ matrix.suite }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
+      TURNCOAT_COMMIT: ${{ needs.plan.outputs.commit }}
+      TURNCOAT_PLAYS: ${{ matrix.suite }}
+    steps:
+      - *get
+      - &engine
+        name: Get the engine
         run: exec python3 game/tools/github_publish.py engine
-      - name: Build the packages and try them (the long one)
+      - &lend
+        name: Get what was imported before
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: exec python3 game/tools/github_publish.py lend
+      - name: Play it
+        run: exec python3 game/tools/github_publish.py suite
+      - *report
+  publish:
+    needs: plan
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
+      TURNCOAT_COMMIT: ${{ needs.plan.outputs.commit }}
+    steps:
+      - *get
+      - name: May this version go out?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: exec python3 game/tools/github_publish.py may
+      - *engine
+      - *lend
+      - name: Build the packages, upload them hidden, and try them (the long one)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: exec python3 game/tools/github_publish.py check
       - name: Sign
         env:
           UPDATE_KEY: ${{ secrets.TURNCOAT_UPDATE_KEY }}
         run: exec python3 game/tools/github_publish.py sign
-      - name: Publish
-        if: ${{ !inputs.check_only }}
+      - name: Publish, or take it back when only checking
         env:
           GH_TOKEN: ${{ github.token }}
         run: exec python3 game/tools/github_publish.py publish
@@ -69,8 +127,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: exec python3 game/tools/github_publish.py out
-      - name: Keep the reason where only we can read it
-        if: ${{ failure() || cancelled() }}
+      - name: Keep what was imported, for the next time
         env:
           GH_TOKEN: ${{ github.token }}
-        run: test -f game/tools/github_publish.py || exit 1; exec python3 game/tools/github_publish.py report
+        run: exec python3 game/tools/github_publish.py keep
+      - *report
