@@ -1,0 +1,69 @@
+# Tries the finished Mac app of a version on a Mac. The Publish button starts this by itself (publish.yml); there is nothing to do here by hand.
+# If it goes red after a version is out, that version's Mac app is broken: the last step says so, and what to do.
+# This page is public and the game's project isn't. So nothing here shows more than the name of a step and whether it went well.
+# The original of this file is in the project: change it there (tools/github), then `python3 tools/github_setup.py --yes`.
+name: Mac app
+run-name: Mac app of ${{ inputs.version }} (run ${{ inputs.run }})
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Filled in by the Publish button
+        required: true
+        type: string
+      run:
+        description: Filled in by the Publish button
+        required: true
+        type: string
+      commit:
+        description: Filled in by the Publish button
+        required: true
+        type: string
+      check_only:
+        description: Filled in by the Publish button
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+env:
+  TURNCOAT_VERSION: ${{ inputs.version }}
+  TURNCOAT_CHECK_ONLY: ${{ inputs.check_only }}
+  TURNCOAT_RUN: ${{ inputs.run }}
+  TURNCOAT_COMMIT: ${{ inputs.commit }}
+  TURNCOAT_PLAYS: mac app
+defaults:
+  run:
+    shell: bash --noprofile --norc -eo pipefail {0}
+jobs:
+  mac:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 75
+    env:
+      TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
+    steps:
+      - name: Get the project
+        env:
+          READ_KEY: ${{ secrets.TURNCOAT_READ_KEY }}
+        run: |
+          umask 077
+          exec 3>&1 >"$TURNCOAT_DETAILS" 2>&1
+          trap 'rm -f "$RUNNER_TEMP/k"' EXIT
+          test -n "$READ_KEY" || { echo "The key to the project isn't here yet." >&3; exit 1; }
+          printf '%s\n' "$READ_KEY" > "$RUNNER_TEMP/k"
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$RUNNER_TEMP/hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/k -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/hosts"
+          ls -d "$RUNNER_TOOL_CACHE"/Python/3.14.*/*/bin /opt/homebrew/opt/openssl@3/bin >> "$GITHUB_PATH" || true  # the second only on a Mac
+          # With all commits, but of older files only the small ones: what changed since the version that is out decides what is tested
+          git clone --quiet --single-branch --filter=blob:limit=32k --branch main git@github.com:SBVarunJain/turncoat.git game || { echo "Couldn't get the project." >&3; exit 1; }
+          git -C game checkout --quiet "$TURNCOAT_COMMIT" || { echo "Couldn't get the project." >&3; exit 1; }
+      - name: Try the finished Mac app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: exec python3 game/tools/github_publish.py mac
+      - name: Keep the reason where only we can read it
+        if: ${{ failure() || cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test -f game/tools/github_publish.py || exit 1; exec python3 game/tools/github_publish.py report
