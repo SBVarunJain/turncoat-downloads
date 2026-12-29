@@ -30,8 +30,11 @@ defaults:
 jobs:
   plan:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
     env:
       TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
       TURNCOAT_COMMIT: main
@@ -66,6 +69,11 @@ jobs:
         env:
           UPDATE_KEY: ${{ secrets.TURNCOAT_UPDATE_KEY }}
         run: exec python3 game/tools/github_publish.py key
+      - name: Ask for a Mac meanwhile
+        if: ${{ steps.may.outputs.done != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: exec python3 game/tools/github_publish.py call
       - name: What has to be tried?
         id: plan
         if: ${{ steps.may.outputs.done != 'true' }}
@@ -84,7 +92,7 @@ jobs:
       matrix:
         suite: ${{ fromJSON(needs.plan.outputs.suites) }}
     name: suite ${{ matrix.suite }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
@@ -95,19 +103,14 @@ jobs:
       - &engine
         name: Get the engine
         run: exec python3 game/tools/github_publish.py engine
-      - &lend
-        name: Get what was imported before
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: exec python3 game/tools/github_publish.py lend
       - name: Play it
         run: exec python3 game/tools/github_publish.py suite
       - *report
   publish:
     needs: plan
     if: needs.plan.outputs.done != 'true'
-    runs-on: macos-15
-    timeout-minutes: 120
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
       TURNCOAT_COMMIT: ${{ needs.plan.outputs.commit }}
@@ -118,7 +121,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: exec python3 game/tools/github_publish.py may
       - *engine
-      - *lend
       - name: Build the packages, upload them hidden, and try them (the long one)
         env:
           GH_TOKEN: ${{ github.token }}
