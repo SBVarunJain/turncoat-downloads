@@ -1,11 +1,11 @@
 # Turncoat
 
-This page always has the newest version. Right now that is **1.3.0**.
+This page always has the newest version. Right now that is **1.4.0**.
 
-- **[Download for Mac](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.3.0/Turncoat-mac.zip)**
-- **[Download for Steam Deck](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.3.0/Turncoat-steamdeck.tar.gz)**
-- **[Download for Windows](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.3.0/Turncoat-windows.zip)**
-- **[Read the full guide](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.3.0/Turncoat-1.3.0-guide-Mac-and-Steam-Deck.txt)**
+- **[Download for Mac](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.4.0/Turncoat-mac.zip)**
+- **[Download for Steam Deck](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.4.0/Turncoat-steamdeck.tar.gz)**
+- **[Download for Windows](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.4.0/Turncoat-windows.zip)**
+- **[Read the full guide](https://github.com/SBVarunJain/turncoat-downloads/releases/download/v1.4.0/Turncoat-1.4.0-guide-Mac-and-Steam-Deck.txt)**
 
 Everyone in a game needs the same version. On Mac and Windows the game looks for a newer version itself: press **Update and restart** on its title screen. If yours is 1.2.16 or older, download it once more from here. On a Steam Deck, download each new version from here.
 
