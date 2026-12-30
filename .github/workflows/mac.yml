@@ -53,7 +53,8 @@ jobs:
           test -n "$READ_KEY" || { echo "The key to the project isn't here yet." >&3; exit 1; }
           printf '%s\n' "$READ_KEY" > "$RUNNER_TEMP/k"
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$RUNNER_TEMP/hosts"
-          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/k -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/hosts"
+          at=$RUNNER_TEMP; test "$RUNNER_OS" != Windows || at=$(cygpath -u "$at")  # git's own shell would swallow the backslashes
+          export GIT_SSH_COMMAND="ssh -i $at/k -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$at/hosts"
           ls -d "$RUNNER_TOOL_CACHE"/Python/3.14.*/*/bin /opt/homebrew/opt/openssl@3/bin >> "$GITHUB_PATH" || true  # the second only on a Mac
           test "$RUNNER_OS" != Windows || ls -d "$RUNNER_TOOL_CACHE"/Python/3.14.*/x64 >> "$GITHUB_PATH"
           # With all commits, but of older files only the small ones: what changed since the version that is out decides what is tested
