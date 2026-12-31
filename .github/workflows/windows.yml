@@ -1,8 +1,10 @@
-# Tries the finished Windows game of a version that is out, on a Windows computer. Started by hand; nothing waits for it, and it can change nothing.
+# Tries the finished Windows game of a version on a Windows computer. The Publish button starts this by itself (publish.yml) and waits for it, though never for long.
+# By hand it tries a version that is out: only the version is filled in then. It can change nothing.
+# If it goes red after a version is out, look at the last step that ran: "It is the game" means that version's Windows game is broken.
 # This page is public and the game's project isn't. So nothing here shows more than the name of a step and whether it went well.
 # The original of this file is in the project: change it there (tools/github), then `python3 tools/github_setup.py --yes`.
 name: Windows game
-run-name: Windows game of ${{ inputs.version }}
+run-name: Windows game of ${{ inputs.version }}${{ inputs.run && format(' (run {0})', inputs.run) || '' }}
 on:
   workflow_dispatch:
     inputs:
@@ -10,14 +12,36 @@ on:
         description: A version that is out, such as 1.4.2
         required: true
         type: string
+      run:
+        description: Leave this empty. The Publish button fills it in
+        required: false
+        default: ""
+        type: string
+      attempt:
+        description: Leave this empty. The Publish button fills it in
+        required: false
+        default: ""
+        type: string
+      commit:
+        description: Leave this empty. The Publish button fills it in
+        required: false
+        default: ""
+        type: string
+      check_only:
+        description: Leave this empty. The Publish button fills it in
+        required: false
+        default: ""
+        type: string
 permissions:
   contents: read
   actions: read
 env:
   TURNCOAT_VERSION: ${{ inputs.version }}
-  TURNCOAT_COMMIT: main
+  TURNCOAT_COMMIT: ${{ inputs.commit || 'main' }}
+  TURNCOAT_CHECK_ONLY: ${{ inputs.check_only }}
+  TURNCOAT_RUN: ${{ inputs.run }}
+  TURNCOAT_ATTEMPT: ${{ inputs.attempt }}
   TURNCOAT_PLAYS: windows
-  TURNCOAT_IS_OUT: "true"
   PYTHONUTF8: "1"
 defaults:
   run:
@@ -27,11 +51,14 @@ jobs:
     if: github.ref == 'refs/heads/main'
     name: the finished Windows game
     runs-on: windows-latest
-    timeout-minutes: 45
-    env:
+    timeout-minutes: 30
+    outputs:
+      said: ${{ steps.try.outputs.said }}
+    env: &there
       TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
     steps:
-      - name: Get the project
+      - &get
+        name: Get the project
         env:
           READ_KEY: ${{ secrets.TURNCOAT_READ_KEY }}
         run: |
@@ -49,11 +76,14 @@ jobs:
           git -c core.autocrlf=false clone -c core.autocrlf=false --quiet --single-branch --filter=blob:limit=32k --branch main git@github.com:SBVarunJain/turncoat.git game || { echo "Couldn't get the project." >&3; exit 1; }
           git -C game merge-base --is-ancestor "$TURNCOAT_COMMIT^{commit}" origin/main || { echo "That commit isn't on the project's main." >&3; exit 1; }
           git -C game checkout --quiet "$TURNCOAT_COMMIT" || { echo "Couldn't get the project." >&3; exit 1; }
-      - name: Try the finished Windows game
+      - &try
+        name: Try the finished Windows game
+        id: try
         env:
           GH_TOKEN: ${{ github.token }}
         run: exec python3 game/tools/github_publish.py windows
-      - name: Lock the reason away, for us alone
+      - &seal
+        name: Lock the reason away, for us alone
         if: ${{ failure() }}
         run: exec python3 game/tools/github_publish.py seal
       - name: Hand the locked reason over
@@ -64,3 +94,27 @@ jobs:
           path: windows-words
           if-no-files-found: ignore
           retention-days: 1
+      - &fault
+        name: It is the game, not this computer  # last, so that the reason is there once the release reads this
+        if: ${{ failure() && steps.try.outputs.said == 'game' }}
+        run: echo "The finished Windows game failed. Its reason is locked, for us alone."
+  windows_again:
+    needs: windows
+    if: ${{ !cancelled() && needs.windows.result == 'failure' && needs.windows.outputs.said == '' }}
+    name: the finished Windows game, once more
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env: *there
+    steps:
+      - *get
+      - *try
+      - *seal
+      - name: Hand the locked reason over
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2, GitHub's own
+        with:
+          name: windows-words-again-${{ github.run_attempt }}
+          path: windows-words
+          if-no-files-found: ignore
+          retention-days: 1
+      - *fault
