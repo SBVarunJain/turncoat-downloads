@@ -77,7 +77,7 @@ jobs:
         env:
           UPDATE_KEY: ${{ secrets.TURNCOAT_UPDATE_KEY }}
         run: exec python3 game/tools/github_publish.py key
-      - name: Ask for a Mac meanwhile
+      - name: Ask for a Windows computer and a Mac meanwhile
         if: ${{ steps.may.outputs.done != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -131,6 +131,15 @@ jobs:
       - *engine
       - name: Build the packages
         run: exec python3 game/tools/github_publish.py build
+      - name: Hand the Windows game to the computer that tries it
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2, GitHub's own
+        continue-on-error: true
+        with:
+          name: turncoat-windows-${{ github.run_attempt }}
+          path: game/build/Turncoat-windows.zip
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
       - name: Upload the packages hidden, and try them (the long one)
         env:
           GH_TOKEN: ${{ github.token }}
