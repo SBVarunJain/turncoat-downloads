@@ -1,0 +1,66 @@
+# Tries the finished Windows game of a version that is out, on a Windows computer. Started by hand; nothing waits for it, and it can change nothing.
+# This page is public and the game's project isn't. So nothing here shows more than the name of a step and whether it went well.
+# The original of this file is in the project: change it there (tools/github), then `python3 tools/github_setup.py --yes`.
+name: Windows game
+run-name: Windows game of ${{ inputs.version }}
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A version that is out, such as 1.4.2
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+env:
+  TURNCOAT_VERSION: ${{ inputs.version }}
+  TURNCOAT_COMMIT: main
+  TURNCOAT_PLAYS: windows
+  TURNCOAT_IS_OUT: "true"
+  PYTHONUTF8: "1"
+defaults:
+  run:
+    shell: bash --noprofile --norc -eo pipefail {0}
+jobs:
+  windows:
+    if: github.ref == 'refs/heads/main'
+    name: the finished Windows game
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      TURNCOAT_DETAILS: ${{ github.workspace }}/../details.txt
+    steps:
+      - name: Get the project
+        env:
+          READ_KEY: ${{ secrets.TURNCOAT_READ_KEY }}
+        run: |
+          umask 077
+          exec 3>&1 >"$TURNCOAT_DETAILS" 2>&1
+          trap 'rm -f "$RUNNER_TEMP/k"' EXIT
+          test -n "$READ_KEY" || { echo "The key to the project isn't here yet." >&3; exit 1; }
+          printf '%s\n' "$READ_KEY" > "$RUNNER_TEMP/k"
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$RUNNER_TEMP/hosts"
+          at=$RUNNER_TEMP; test "$RUNNER_OS" != Windows || at=$(cygpath -u "$at")  # git's own shell would swallow the backslashes
+          export GIT_SSH_COMMAND="ssh -i $at/k -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$at/hosts"
+          ls -d "$RUNNER_TOOL_CACHE"/Python/3.14.*/*/bin /opt/homebrew/opt/openssl@3/bin >> "$GITHUB_PATH" || true  # the second only on a Mac
+          test "$RUNNER_OS" != Windows || ls -d "$RUNNER_TOOL_CACHE"/Python/3.14.*/x64 >> "$GITHUB_PATH"
+          # With all commits, but of older files only the small ones: what changed since the version that is out decides what is tested
+          git -c core.autocrlf=false clone -c core.autocrlf=false --quiet --single-branch --filter=blob:limit=32k --branch main git@github.com:SBVarunJain/turncoat.git game || { echo "Couldn't get the project." >&3; exit 1; }
+          git -C game merge-base --is-ancestor "$TURNCOAT_COMMIT^{commit}" origin/main || { echo "That commit isn't on the project's main." >&3; exit 1; }
+          git -C game checkout --quiet "$TURNCOAT_COMMIT" || { echo "Couldn't get the project." >&3; exit 1; }
+      - name: Try the finished Windows game
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: exec python3 game/tools/github_publish.py windows
+      - name: Lock the reason away, for us alone
+        if: ${{ failure() }}
+        run: exec python3 game/tools/github_publish.py seal
+      - name: Hand the locked reason over
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2, GitHub's own
+        with:
+          name: windows-words-${{ github.run_attempt }}
+          path: windows-words
+          if-no-files-found: ignore
+          retention-days: 1
